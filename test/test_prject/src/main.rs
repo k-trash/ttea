@@ -1,12 +1,8 @@
 use screenshots::Screen;
 use eframe::{egui, NativeOptions};
-use egui::{pos2, vec2, Color32, Painter, Rect, Sense, Shape, Stroke};
-use anyhow::Result;
-use rfd::FileDialog;
-use image::{ImageBuffer, Rgba, ColorType, RgbaImage};
+use egui::{Color32, Painter, Rect, Sense, Stroke};
 
 fn main() -> eframe::Result<()> {
-    let screens = Screen::all().unwrap();
     let options = NativeOptions{
         viewport: egui::ViewportBuilder::default()
             .with_transparent(true)
@@ -22,20 +18,13 @@ fn main() -> eframe::Result<()> {
         options,
         Box::new(|_| Box::<OverlayApp>::default()),
     )
-
-    /*for screen in screens{
-        let img = screen.capture().unwrap();
-        img.save("img.png").unwrap();
-    }*/
 }
 
 #[derive(Default)]
 struct OverlayApp {
-    is_init: bool,
     dragging: bool,
     start: egui::Pos2,
     end: egui::Pos2,
-    last_saved_path: Option<std::path::PathBuf>,
 }
 
 impl eframe::App for OverlayApp {
@@ -62,7 +51,7 @@ impl eframe::App for OverlayApp {
                     self.end = p;
                 }
             }
-            if resp.drag_released() && self.dragging {
+            if resp.drag_stopped() && self.dragging {
                 self.dragging = false;
                 // 正規化された矩形
                 let rect = Rect::from_two_pos(self.start, self.end).expand(0.0);
@@ -80,12 +69,12 @@ impl eframe::App for OverlayApp {
             painter.rect_filled(available, 0.0, Color32::from_rgba_unmultiplied(0, 0, 0, 100));
 
             // ここから描画（半透明のマスク + 選択枠）
-            draw_overlay(&painter, available, self.start, self.end, self.dragging);
+            draw_overlay(&painter, self.start, self.end, self.dragging);
         });
     }
 }
 
-fn draw_overlay(p: &Painter, screen: Rect, start: egui::Pos2, end: egui::Pos2, dragging: bool) {
+fn draw_overlay(p: &Painter, start: egui::Pos2, end: egui::Pos2, dragging: bool) {
     if dragging {
         let sel = Rect::from_two_pos(start, end);
         // 選択範囲を明るく（= 穴を開ける表現：上に薄い白を重ねる）
@@ -115,24 +104,23 @@ fn save_capture(sel: Rect) -> anyhow::Result<()> {
 
     let x_size = w / 10;
     let y_size = h / 20;
-    let size = (2*w + h)/40;
 
     for yy in 0..20 {
         for xx in 0..10 {
-            let (mr, mg, mb) = medianRgb(&img, xx*x_size+2, yy*y_size+2, x_size - 4, y_size -4);
-            let id = checkMino(mr, mg, mb);
+            let (mr, mg, mb) = median_rgb(&img, xx*x_size+2, yy*y_size+2, x_size - 4, y_size -4);
+            let id = check_mino(mr, mg, mb);
             let point: usize = (xx+(yy+3)*10).try_into().unwrap();
             field[point] = id;
         }
     }
 
-    toTet(field);
+    to_tet(field);
 
     img.save("img.png").unwrap();
     Ok(())
 }
 
-fn medianRgb(img: &image::RgbaImage, x: u32, y: u32, x_size: u32, y_size: u32)-> (u8, u8, u8){
+fn median_rgb(img: &image::RgbaImage, x: u32, y: u32, x_size: u32, y_size: u32)-> (u8, u8, u8){
     let mut hist_r = [0u32; 256];
     let mut hist_g = [0u32; 256];
     let mut hist_b = [0u32; 256];
@@ -169,7 +157,7 @@ fn medianRgb(img: &image::RgbaImage, x: u32, y: u32, x_size: u32, y_size: u32)->
     )
 }
 
-fn checkMino(mr: u8, mg: u8, mb: u8) -> u8 {
+fn check_mino(mr: u8, mg: u8, mb: u8) -> u8 {
     let minos = [[45, 50, 60], [40, 120, 155], [170, 95, 35], [175,145,45], [142,40,50], [116,54,117], [33,78,135], [85,138,53], [145,145,145]];
 
     let mut min_dist = 2048i32;
@@ -194,7 +182,7 @@ fn checkMino(mr: u8, mg: u8, mb: u8) -> u8 {
     return min_id as u8;
 }
 
-fn toTet(field: [u8; 240]){
+fn to_tet(field: [u8; 240]){
     let mut fd_link = String::from("https://knewjade.github.io/fumen-for-mobile/#?d=v115@");
     let mut now_id = 0u32;
     let mut cnt = 0u32;
@@ -205,9 +193,7 @@ fn toTet(field: [u8; 240]){
             cnt+=1;
         }else{
             let z: usize = ((now_id+8) * 240 + cnt - 1).try_into().unwrap();
-            let mut point : usize = (z%64).try_into().unwrap();
             fd_link.push(ctbl[z%64]);
-            point = ((z/64) as usize).try_into().unwrap();
             fd_link.push(ctbl[z/64]);
 
             cnt = 1;
@@ -216,9 +202,7 @@ fn toTet(field: [u8; 240]){
     }
 
     let z: usize = ((now_id+8) * 240 + cnt - 1).try_into().unwrap();
-    let mut point : usize = (z%64).try_into().unwrap();
     fd_link.push(ctbl[z%64]);
-    point = ((z/64) as usize).try_into().unwrap();
     fd_link.push(ctbl[z/64]);
 
     fd_link += "AgH";
