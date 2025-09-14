@@ -175,7 +175,7 @@ fn check_mino(mr: u8, mg: u8, mb: u8) -> u8 {
         }
     }
 
-    if min_dist > 30 {
+    if min_dist > 40 {
         return 0 as u8;
     }
 
@@ -208,4 +208,5 @@ fn to_tet(field: [u8; 240]){
     fd_link += "AgH";
 
     println!("{ }", fd_link);
+    open::that(fd_link).unwrap();
 }

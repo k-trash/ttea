@@ -9,4 +9,5 @@ eframe = "0.27"
 egui = "0.27"
 anyhow = "1.0"
 rfd = "0.14"
+open = "5.3"
 image = { version = "0.24", features = ["png"] }
